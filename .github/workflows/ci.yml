@@ -1,0 +1,91 @@
+name: SmartVoiceChat
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_native:
+        description: Also build Windows, Android, and iOS simulator artifacts
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  shared:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install pinned Flutter SDK
+        shell: pwsh
+        run: |
+          & (Join-Path (Join-Path $env:GITHUB_WORKSPACE 'scripts') 'setup-ci-sdk.ps1')
+      - name: Restore dependencies
+        run: flutter --suppress-analytics pub get
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Analyze
+        run: flutter --suppress-analytics analyze --no-pub
+      - name: Exercise synthetic acceptance cases
+        run: flutter --suppress-analytics test --no-pub
+
+  native:
+    if: ${{ inputs.build_native }}
+    needs: shared
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows
+          - os: ubuntu-latest
+            target: android
+          - os: macos-latest
+            target: ios-simulator
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install pinned Flutter SDK
+        shell: pwsh
+        run: |
+          & (Join-Path (Join-Path $env:GITHUB_WORKSPACE 'scripts') 'setup-ci-sdk.ps1')
+      - name: Restore dependencies
+        run: flutter --suppress-analytics pub get
+      - name: Build development artifact
+        id: build
+        shell: pwsh
+        run: |
+          switch ('${{ matrix.target }}') {
+            'windows' {
+              flutter --suppress-analytics build windows --debug --no-pub
+              $parts = @('build', 'windows', 'x64', 'runner', 'Debug')
+            }
+            'android' {
+              flutter --suppress-analytics build apk --debug --no-pub
+              $parts = @('build', 'app', 'outputs', 'flutter-apk', 'app-debug.apk')
+            }
+            'ios-simulator' {
+              flutter --suppress-analytics build ios --simulator --debug --no-codesign --no-pub
+              $parts = @('build', 'ios', 'iphonesimulator', 'Runner.app')
+            }
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $artifact = $env:GITHUB_WORKSPACE
+          foreach ($part in $parts) { $artifact = Join-Path $artifact $part }
+          if (-not (Test-Path -LiteralPath $artifact)) {
+            throw 'The expected build artifact was not produced.'
+          }
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "artifact=$artifact"
+      - name: Retain development artifact
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: smartvoicechat-${{ matrix.target }}
+          path: ${{ steps.build.outputs.artifact }}
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,29 @@
+name: smart_voice_chat
+description: "Cross-platform voice conversations with GPT-Live and configurable Astra reasoning."
+publish_to: 'none'
+version: 0.2.1+4
+
+environment:
+  sdk: ^3.13.3
+
+dependencies:
+  crypto: ^3.0.7
+  flutter:
+    sdk: flutter
+  flutter_inappwebview: 6.2.0-beta.3
+  flutter_riverpod: ^3.4.3
+  flutter_secure_storage: ^11.1.1
+  flutter_soloud: ^5.1.1
+  flutter_webrtc: ^1.6.2+hotfix.2
+  http: ^1.6.0
+  record: ^7.1.1
+  shared_preferences: ^2.5.5
+  url_launcher: ^6.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

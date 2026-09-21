@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1385" viewBox="0 0 1600 1385" role="img" aria-labelledby="title description">
+  <title id="title">SmartVoiceChat: dual-provider architecture</title>
+  <desc id="description">One Flutter application supports either OpenAI GPT-Live-1 with Astra reasoning or Google Gemini 3.8 Live Extended Thinking. Only one provider can be active, and switching requires completed conversation shutdown. The app starts without asking for keys; unavailable providers are disabled. OpenAI and Gemini keys occupy separate secure storage slots. OpenAI uses WebRTC and Responses delegation managed by the client. Gemini uses authenticated WebSocket PCM audio and integrated reasoning with Google Search grounding, without calling Astra. Both use the shared native background host.</desc>
+  <metadata>
+    Architecture updated: 2026-09-18. Gemini device acceptance remains pending.
+    Sources:
+    https://developers.openai.com/api/docs/models/gpt-6-astra
+    https://developers.openai.com/api/docs/guides/live-delegation
+    https://developers.openai.com/api/docs/guides/tools-web-search
+    https://developers.openai.com/api/reference/typescript/resources/live
+    https://developers.openai.com/api/docs/guides/voice-webrtc?api=live
+    https://docs.flutter.dev/reference/supported-platforms
+    https://pub.dev/packages/flutter_webrtc
+    https://pub.dev/packages/flutter_secure_storage
+    https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety
+    https://ai.google.dev/gemini-api/docs/live-api/thinking
+    https://ai.google.dev/api/live
+    https://ai.google.dev/gemini-api/docs/grounding
+  </metadata>
+  <defs>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#64748b"/>
+    </marker>
+    <marker id="arrow-slate-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M 10 0 L 0 5 L 10 10 Z" fill="#64748b"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-blue-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M 10 0 L 0 5 L 10 10 Z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#0f766e"/>
+    </marker>
+    <marker id="arrow-teal-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M 10 0 L 0 5 L 10 10 Z" fill="#0f766e"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#b45309"/>
+    </marker>
+    <marker id="arrow-amber-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M 10 0 L 0 5 L 10 10 Z" fill="#b45309"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #0f172a; }
+      .title { font-size: 34px; font-weight: 700; }
+      .subtitle { font-size: 19px; fill: #475569; }
+      .boundary-title { font-size: 16px; font-weight: 700; letter-spacing: 1.4px; }
+      .node-title { font-size: 20px; font-weight: 600; }
+      .body { font-size: 16px; }
+      .small { font-size: 15px; fill: #475569; }
+      .mono { font-family: Consolas, "Courier New", monospace; font-size: 16px; }
+      .white { fill: #ffffff; }
+      .pale { fill: #dbeafe; }
+      .edge { fill: none; stroke: #64748b; stroke-width: 2; stroke-linejoin: round; marker-start: url(#arrow-slate-start); marker-end: url(#arrow-slate); }
+      .voice-edge { fill: none; stroke: #2563eb; stroke-width: 3; marker-start: url(#arrow-blue-start); marker-end: url(#arrow-blue); }
+      .reasoning-edge { fill: none; stroke: #0f766e; stroke-width: 3; stroke-linejoin: round; marker-start: url(#arrow-teal-start); marker-end: url(#arrow-teal); }
+      .secret-edge { fill: none; stroke: #b45309; stroke-width: 2; stroke-dasharray: 6 5; stroke-linejoin: round; marker-start: url(#arrow-amber-start); marker-end: url(#arrow-amber); }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1385" fill="#f1f5f9"/>
+  <rect x="32" y="35" width="6" height="64" rx="3" fill="#2563eb"/>
+  <text x="56" y="66" class="title">SmartVoiceChat</text>
+  <text x="56" y="99" class="subtitle">Version 0.2.0 | Flutter + Dart | Two providers, one active conversation | No application server</text>
+  <rect x="1370" y="42" width="198" height="38" rx="19" fill="#dbeafe"/>
+  <text x="1469" y="67" text-anchor="middle" class="boundary-title" style="fill:#1d4ed8">NATIVE BYOK</text>
+
+  <rect x="32" y="145" width="975" height="1015" rx="20" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="64" y="181" class="boundary-title" style="fill:#475569">USER DEVICE | WINDOWS / iOS / ANDROID</text>
+  <rect x="1120" y="145" width="448" height="690" rx="20" fill="#f8faff" stroke="#a5b4fc" stroke-width="2"/>
+  <text x="1152" y="181" class="boundary-title" style="fill:#4338ca">OPENAI | REMOTE PROCESSING</text>
+  <text x="1152" y="251" class="node-title">Two independent connections</text>
+  <text x="1152" y="280" class="body" style="fill:#475569">The app coordinates text reasoning.</text>
+  <text x="1152" y="306" class="body" style="fill:#475569">Audio stays on the voice connection.</text>
+
+  <path d="M 199 308 V 354 H 445 V 410" class="edge"/>
+  <text x="271" y="343" class="small">commands / state</text>
+  <path d="M 508 308 V 410" class="edge"/>
+  <path d="M 828 324 V 376 H 616 V 410" class="secret-edge"/>
+  <text x="665" y="363" class="small" style="fill:#92400e">credential access</text>
+  <path d="M 314 497 H 350" class="edge"/>
+  <path d="M 670 462 H 708" class="voice-edge"/>
+  <path d="M 590 584 V 715 H 708" class="reasoning-edge"/>
+  <text x="606" y="622" class="small" style="fill:#0f766e">text tasks</text>
+  <text x="606" y="643" class="small" style="fill:#0f766e">and results</text>
+  <path d="M 841 549 V 511" class="voice-edge"/>
+  <path d="M 975 438 H 1152" class="voice-edge"/>
+  <text x="1063" y="407" text-anchor="middle" class="body" style="fill:#1d4ed8">WebRTC</text>
+  <text x="1063" y="427" text-anchor="middle" class="small" style="fill:#1d4ed8">audio + events</text>
+  <path d="M 975 488 H 1152" class="edge"/>
+  <text x="1063" y="478" text-anchor="middle" class="small">HTTPS SDP setup</text>
+  <path d="M 975 715 H 1152" class="reasoning-edge"/>
+  <text x="1063" y="687" text-anchor="middle" class="body" style="fill:#0f766e">HTTPS + SSE</text>
+  <text x="1063" y="740" text-anchor="middle" class="small" style="fill:#0f766e">text only</text>
+
+  <g>
+    <rect x="64" y="208" width="270" height="100" rx="12" fill="#ffffff" stroke="#94a3b8"/>
+    <text x="84" y="242" class="node-title">Flutter UI</text>
+    <text x="84" y="269" class="body">Keyless first launch / selector</text>
+    <text x="84" y="291" class="body">Voice chat / transcript / settings</text>
+  </g>
+  <g>
+    <rect x="366" y="208" width="285" height="100" rx="12" fill="#f1f5f9" stroke="#94a3b8"/>
+    <text x="386" y="242" class="node-title">Local preferences</text>
+    <text x="386" y="269" class="body">Provider / effort / Fast / thinking</text>
+    <text x="386" y="291" class="small">Nonsecret settings only</text>
+  </g>
+  <g>
+    <rect x="686" y="208" width="289" height="116" rx="12" fill="#fffbeb" stroke="#d97706"/>
+    <text x="706" y="241" class="node-title" style="fill:#78350f">OS-backed secure storage</text>
+    <text x="706" y="268" class="body">Separate OpenAI / Gemini keys</text>
+    <text x="706" y="291" class="mono">flutter_secure_storage</text>
+    <text x="706" y="313" class="small">Read / replace / delete</text>
+  </g>
+  <g>
+    <rect x="64" y="420" width="250" height="154" rx="12" fill="#f1f5f9" stroke="#94a3b8"/>
+    <text x="84" y="455" class="node-title">Conversation context</text>
+    <text x="84" y="484" class="body">Timestamped transcripts</text>
+    <text x="84" y="507" class="body">Task state / delegation IDs</text>
+    <text x="84" y="539" class="small">In-memory by default</text>
+    <text x="84" y="560" class="small">No saved audio by default</text>
+  </g>
+  <g>
+    <rect x="350" y="410" width="320" height="174" rx="14" fill="#17324d"/>
+    <text x="372" y="446" class="node-title white">Provider + session</text>
+    <text x="372" y="472" class="node-title white">controller</text>
+    <text x="372" y="505" class="body pale">Dart / Riverpod / typed events</text>
+    <text x="372" y="531" class="body pale">One active provider; fresh context</text>
+    <text x="372" y="557" class="body pale">Cancel stale work; surface errors</text>
+  </g>
+  <g>
+    <rect x="708" y="393" width="267" height="118" rx="12" fill="#eff6ff" stroke="#3b82f6"/>
+    <text x="728" y="428" class="node-title">Live adapter</text>
+    <text x="728" y="456" class="mono">http + flutter_webrtc</text>
+    <text x="728" y="481" class="body">Audio tracks + JSON channel</text>
+    <text x="728" y="501" class="small">Delegation events / spoken facts</text>
+  </g>
+  <g>
+    <rect x="708" y="549" width="267" height="90" rx="12" fill="#f1f5f9" stroke="#94a3b8"/>
+    <text x="728" y="577" class="node-title">Native background host</text>
+    <text x="728" y="601" class="small">Android service + retained runtime</text>
+    <text x="728" y="624" class="small">iOS background audio / Windows</text>
+  </g>
+  <g>
+    <rect x="708" y="655" width="267" height="120" rx="12" fill="#f0fdfa" stroke="#14b8a6"/>
+    <text x="728" y="690" class="node-title">Responses adapter</text>
+    <text x="728" y="718" class="body">Authenticated HTTP + SSE</text>
+    <text x="728" y="743" class="body">Effort and tier per request</text>
+    <text x="728" y="764" class="small">Streaming / cancellation / usage</text>
+  </g>
+  <g>
+    <rect x="64" y="654" width="480" height="126" rx="12" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="84" y="685" class="boundary-title" style="fill:#475569">PROVIDER SWITCHING</text>
+    <text x="84" y="713" class="body">End and fully release audio before switching.</text>
+    <text x="84" y="738" class="body">Missing key disables only that provider.</text>
+    <text x="84" y="763" class="body">No key or conversation history crosses providers.</text>
+  </g>
+  <g>
+    <rect x="1152" y="383" width="384" height="175" rx="14" fill="#f5f3ff" stroke="#8b5cf6"/>
+    <text x="1174" y="420" class="node-title">GPT-Live-1</text>
+    <text x="1174" y="450" class="mono">gpt-live-1 | Live API</text>
+    <text x="1174" y="482" class="body">Full-duplex speech + transcripts</text>
+    <text x="1174" y="509" class="mono">delegation.type: client</text>
+    <text x="1174" y="536" class="small">Receives concise facts from the app</text>
+  </g>
+  <g>
+    <rect x="1152" y="631" width="384" height="196" rx="14" fill="#f5f3ff" stroke="#8b5cf6"/>
+    <text x="1174" y="668" class="node-title">GPT-6 Astra</text>
+    <text x="1174" y="698" class="mono">gpt-6-astra | Responses API</text>
+    <text x="1174" y="729" class="body">Reasoning effort</text>
+    <text x="1174" y="753" class="mono">low / medium / high / xhigh / max</text>
+    <text x="1174" y="786" class="mono">service_tier: default / fast</text>
+    <text x="1174" y="812" class="small">Hosted web search / cited sources</text>
+  </g>
+
+  <path d="M 670 550 H 687 V 975 H 708" class="edge" stroke-dasharray="6 5"/>
+  <g>
+    <rect x="64" y="866" width="601" height="247" rx="14" fill="#f0fdf4" stroke="#86efac"/>
+    <text x="84" y="904" class="boundary-title" style="fill:#166534">ALTERNATIVE: GEMINI LIVE</text>
+    <text x="84" y="942" class="body">Native capture: record / 16 kHz mono PCM16</text>
+    <text x="84" y="970" class="body">Native playback: SoLoud / 24 kHz mono PCM16</text>
+    <text x="84" y="1008" class="body">Shared background host; Android media volume</text>
+    <text x="84" y="1036" class="body">Interruptions clear queued audio; no automatic restart</text>
+    <text x="84" y="1081" class="small">Grounded sources + Google attribution in the conversation UI</text>
+  </g>
+  <g>
+    <rect x="708" y="884" width="267" height="218" rx="14" fill="#f0fdf4" stroke="#22c55e"/>
+    <text x="728" y="924" class="node-title">Gemini Live adapter</text>
+    <text x="728" y="958" class="body">WebSocket audio + events</text>
+    <text x="728" y="986" class="body">Integrated thinking status</text>
+    <text x="728" y="1014" class="body">Captions / grounding / usage</text>
+    <text x="728" y="1062" class="small">No OpenAI or Astra requests</text>
+  </g>
+  <rect x="1120" y="865" width="448" height="295" rx="20" fill="#f0fdf4" stroke="#86efac" stroke-width="2"/>
+  <text x="1152" y="903" class="boundary-title" style="fill:#166534">GOOGLE | REMOTE PROCESSING</text>
+  <rect x="1152" y="930" width="384" height="203" rx="14" fill="#ffffff" stroke="#22c55e"/>
+  <text x="1174" y="966" class="node-title">Gemini 3.8 Live</text>
+  <text x="1174" y="994" class="node-title">Extended Thinking</text>
+  <text x="1174" y="1034" class="body">Voice + reasoning in one session</text>
+  <text x="1174" y="1062" class="body">Low / medium / high thinking</text>
+  <text x="1174" y="1100" class="body">Google Search grounding</text>
+  <path d="M 975 1006 H 1152" class="reasoning-edge"/>
+  <text x="1063" y="980" text-anchor="middle" class="body" style="fill:#0f766e">WSS + PCM</text>
+
+  <rect x="32" y="1190" width="742" height="148" rx="14" fill="#fffbeb" stroke="#fcd34d"/>
+  <text x="56" y="1223" class="boundary-title" style="fill:#92400e">KEY AND PRIVACY BOUNDARY</text>
+  <text x="56" y="1252" class="small" style="fill:#78350f">Each key is sent only to its provider. No shared developer credentials.</text>
+  <text x="56" y="1277" class="small" style="fill:#78350f">No key logging or persisted audio/transcripts by the application.</text>
+  <text x="56" y="1302" class="small" style="fill:#78350f">A compromised device can still expose a locally available API key.</text>
+  <rect x="800" y="1190" width="768" height="148" rx="14" fill="#eef2ff" stroke="#c7d2fe"/>
+  <text x="824" y="1223" class="boundary-title" style="fill:#4338ca">INDEPENDENT PROVIDER CONTROLS</text>
+  <text x="824" y="1252" class="small">OpenAI: Astra effort and service tier apply to each delegated request.</text>
+  <text x="824" y="1277" class="small">Gemini: thinking level is fixed for the session; no Astra Fast setting.</text>
+  <text x="824" y="1302" class="small">Native shutdown completes before another provider starts recording.</text>
+  <text x="32" y="1370" class="small">Updated September 18, 2026. Source references are embedded in this SVG and in architecture.mmd.</text>
+</svg>

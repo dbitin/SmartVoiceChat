@@ -1,0 +1,44 @@
+%% SmartVoiceChat 0.2.0 architecture, September 18, 2026.
+%% Exactly one provider is active. Keys are never shared between providers.
+%% https://developers.openai.com/api/docs/guides/live-delegation
+%% https://developers.openai.com/api/docs/guides/tools-web-search
+%% https://ai.google.dev/gemini-api/docs/live-api/thinking
+%% https://ai.google.dev/api/live
+%% https://ai.google.dev/gemini-api/docs/grounding
+flowchart LR
+    subgraph DEVICE["USER DEVICE - Windows / Android / iOS"]
+        UI["Flutter UI + Riverpod<br/>Keyless first launch / provider selector<br/>Captions / settings / activity / source links"]
+        PREFS[("Nonsecret preferences<br/>Selected provider / Astra effort + Fast<br/>Gemini thinking level")]
+        KEYS[("OS-backed secure storage<br/>Independent OpenAI and Gemini keys")]
+        COORD["Conversation coordinator<br/>One active provider<br/>Switch only after shutdown completes<br/>Fresh context on switch / visible errors"]
+        HOST["Shared native background host<br/>Android foreground service + retained runtime<br/>iOS audio lifecycle / Windows close + suspend"]
+        LIVE["OpenAI voice adapter<br/>HTTPS SDP setup + WebRTC<br/>Audio tracks / JSON events"]
+        ASTRA_CLIENT["Astra reasoning adapter<br/>HTTPS + SSE / task IDs<br/>Effort + tier per request"]
+        GEMINI_CLIENT["Gemini Live adapter<br/>Authenticated WebSocket / PCM<br/>Thinking status / captions / grounding"]
+        PCM["Native PCM audio<br/>record: 16 kHz mono input<br/>SoLoud: 24 kHz mono playback<br/>Interruptible / media volume"]
+        ATTR["Search attribution UI<br/>Clickable provider sources<br/>Google suggestion HTML: no scripts"]
+        UI <--> COORD
+        PREFS <--> COORD
+        KEYS -. "selected provider's key only" .-> COORD
+        HOST <--> COORD
+        COORD <-->|"OpenAI session"| LIVE
+        COORD <-->|"OpenAI delegation only"| ASTRA_CLIENT
+        COORD <-->|"Gemini session - no delegation"| GEMINI_CLIENT
+        PCM <--> GEMINI_CLIENT
+        UI <--> ATTR
+    end
+    subgraph OPENAI["OPENAI"]
+        GPTLIVE["GPT-Live-1<br/>Speech + client delegation"]
+        ASTRA["GPT-6 Astra<br/>Reasoning + hosted web_search<br/>low / medium / high / xhigh / max<br/>default / fast service tier"]
+    end
+    subgraph GOOGLE["GOOGLE"]
+        GEMINI["Gemini 3.8 Live Extended Thinking<br/>Speech + integrated reasoning<br/>low / medium / high thinking<br/>Google Search grounding"]
+    end
+    LIVE <-->|"WebRTC media and control"| GPTLIVE
+    ASTRA_CLIENT <-->|"HTTPS text requests / SSE"| ASTRA
+    GEMINI_CLIENT <-->|"WSS: audio + events"| GEMINI
+    ASTRA_CLIENT --> ATTR
+    GEMINI_CLIENT --> ATTR
+    %% Existing OpenAI keys/settings migrate without resetting user preferences.
+    %% Neither a settings change nor a key for the inactive provider starts a session.
+    %% No automatic paid-session restart or cross-provider context transfer.
