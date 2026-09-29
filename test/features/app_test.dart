@@ -94,6 +94,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> selectTier(WidgetTester tester, ServiceTier tier) async {
+    final selector = find.byKey(const Key('service-tier'));
+    await tester.ensureVisible(selector);
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tier.label).last);
+    await tester.pumpAndSettle();
+  }
+
   appTest(
     'first run opens the app with unavailable providers disabled and no key prompt',
     (tester) async {
@@ -114,6 +123,13 @@ void main() {
       expect(geminiVerifier.limitedFlags, isEmpty);
       expect(voice.started, false);
       expect(host.starts, 0);
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      final tierSelector = tester.widget<DropdownButton<ServiceTier>>(
+        find.byKey(const Key('service-tier')),
+      );
+      expect(tierSelector.value, ServiceTier.standard);
+      expect(tierSelector.onChanged, isNull);
     },
   );
 
@@ -141,29 +157,39 @@ void main() {
     expect(voice.started, false);
   });
 
-  appTest('a stored key skips onboarding; settings restore independently', (
-    tester,
-  ) async {
-    credentials.value = ApiCredential.parse('already-stored-test-key');
-    settings.value = const Preferences(
-      effort: ReasoningEffort.max,
-      fastMode: true,
+  for (final tier in ServiceTier.values) {
+    appTest(
+      'a stored key skips onboarding; ${tier.label} restores independently',
+      (tester) async {
+        credentials.value = ApiCredential.parse('already-stored-test-key');
+        settings.value = Preferences(
+          effort: ReasoningEffort.max,
+          serviceTier: tier,
+        );
+        await mount(tester);
+        expect(find.byKey(const Key('api-key-input')), findsNothing);
+        expect(find.text('Astra: Maximum'), findsOneWidget);
+        expect(find.text(tier.label), findsOneWidget);
+        expect(verifier.limitedFlags, isEmpty);
+        expect(voice.started, false);
+      },
     );
-    await mount(tester);
-    expect(find.byKey(const Key('api-key-input')), findsNothing);
-    expect(find.text('Astra: Maximum'), findsOneWidget);
-    expect(find.text('Fast'), findsOneWidget);
-    expect(verifier.limitedFlags, isEmpty);
-    expect(voice.started, false);
-  });
+  }
 
   appTest(
-    'effort and Fast mode persist independently and affect only configuration',
+    'effort and all three service tiers persist independently without starting requests',
     (tester) async {
       credentials.value = ApiCredential.parse('stored-test-key');
       await mount(tester);
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
+      final tierSelector = tester.widget<DropdownButton<ServiceTier>>(
+        find.byKey(const Key('service-tier')),
+      );
+      expect(tierSelector.value, ServiceTier.standard);
+      expect(tierSelector.items!.map((item) => item.value), ServiceTier.values);
+      expect(find.text('Service tier'), findsOneWidget);
+      expect(find.text('Fast mode'), findsNothing);
       await tester.ensureVisible(
         find.byType(DropdownButtonFormField<ReasoningEffort>),
       );
@@ -172,18 +198,61 @@ void main() {
       await tester.tap(find.text('Maximum').last);
       await tester.pumpAndSettle();
       expect(settings.value.effort, ReasoningEffort.max);
-      expect(settings.value.fastMode, false);
-      await tester.ensureVisible(find.byKey(const Key('fast-mode')));
-      await tester.tap(find.byKey(const Key('fast-mode')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Enable Fast'));
-      await tester.pumpAndSettle();
-      expect(settings.value.fastMode, true);
-      expect(settings.value.effort, ReasoningEffort.max);
+      expect(settings.value.serviceTier, ServiceTier.standard);
+      for (final tier in [
+        ServiceTier.fast,
+        ServiceTier.ultrafast,
+        ServiceTier.standard,
+      ]) {
+        await selectTier(tester, tier);
+        if (tier != ServiceTier.standard) {
+          expect(find.text('Use Astra ${tier.label}?'), findsOneWidget);
+          await tester.tap(find.text('Use ${tier.label}'));
+          await tester.pumpAndSettle();
+        } else {
+          expect(find.byType(AlertDialog), findsNothing);
+        }
+        expect(settings.value.serviceTier, tier);
+        expect(settings.value.effort, ReasoningEffort.max);
+        expect(coordinator.preferences.serviceTier, tier);
+        expect(
+          tester
+              .widget<DropdownButton<ServiceTier>>(
+                find.byKey(const Key('service-tier')),
+              )
+              .value,
+          tier,
+        );
+      }
       expect(voice.started, false);
       expect(reasoning.requests, isEmpty);
     },
   );
+
+  for (final tier in [ServiceTier.fast, ServiceTier.ultrafast]) {
+    appTest('declining ${tier.label} keeps the saved and displayed tier', (
+      tester,
+    ) async {
+      credentials.value = ApiCredential.parse('stored-test-key');
+      await mount(tester);
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await selectTier(tester, tier);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(settings.value.serviceTier, ServiceTier.standard);
+      expect(coordinator.preferences.serviceTier, ServiceTier.standard);
+      expect(
+        tester
+            .widget<DropdownButton<ServiceTier>>(
+              find.byKey(const Key('service-tier')),
+            )
+            .value,
+        ServiceTier.standard,
+      );
+      expect(reasoning.requests, isEmpty);
+    });
+  }
 
   appTest('failed key replacement retains the stored key and shows an error', (
     tester,
@@ -271,6 +340,34 @@ void main() {
     expect(find.text('Preferences not saved.'), findsOneWidget);
   });
 
+  appTest(
+    'failed service tier persistence keeps the saved and displayed tier',
+    (tester) async {
+      credentials.value = ApiCredential.parse('stored-test-key');
+      settings.writeFailure = const AppFailure(
+        FailureKind.storage,
+        'Preferences not saved.',
+      );
+      await mount(tester);
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await selectTier(tester, ServiceTier.ultrafast);
+      await tester.tap(find.text('Use Ultrafast'));
+      await tester.pumpAndSettle();
+      expect(settings.value.serviceTier, ServiceTier.standard);
+      expect(coordinator.preferences.serviceTier, ServiceTier.standard);
+      expect(
+        tester
+            .widget<DropdownButton<ServiceTier>>(
+              find.byKey(const Key('service-tier')),
+            )
+            .value,
+        ServiceTier.standard,
+      );
+      expect(find.text('Preferences not saved.'), findsOneWidget);
+    },
+  );
+
   appTest('narrow-screen chat and provider key settings remain usable', (
     tester,
   ) async {
@@ -285,6 +382,13 @@ void main() {
     await tester.tap(find.byKey(const Key('save-api-key')));
     await tester.pumpAndSettle();
     await closeSettings(tester);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await selectTier(tester, ServiceTier.ultrafast);
+    await tester.tap(find.text('Use Ultrafast'));
+    await tester.pumpAndSettle();
+    await closeSettings(tester);
+    expect(settings.value.serviceTier, ServiceTier.ultrafast);
     expect(find.text('Conversation'), findsOneWidget);
     expect(find.text('Reasoning (0)'), findsOneWidget);
     expect(tester.takeException(), isNull);

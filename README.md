@@ -114,9 +114,9 @@ command-line arguments, or chat with a coding assistant.
 
 - Each provider has an independent encrypted slot: `openai_api_key` and
   `gemini_api_key`. Existing OpenAI keys are reused without reentry.
-- Original settings migrate to the new schema, preserving Astra effort and Fast
-  mode. Existing installations remain on OpenAI; Gemini can be selected after its
-  key is added.
+- Original settings migrate to the new schema, preserving Astra effort. Saved
+  Fast mode maps to the Fast service tier when on and Standard when off. Existing
+  provider selections are preserved; Gemini can be selected after its key is added.
 - The selector is locked during connection, active conversation, and shutdown.
   End the conversation, wait for cleanup, and then switch. A cleanup failure that
   might leave native audio running requires closing the app before switching.
@@ -133,12 +133,15 @@ command-line arguments, or chat with a coding assistant.
 - Failed replacement validation leaves the existing key intact. Local removal
   does not revoke the key with its provider.
 - Astra effort choices are `low`, `medium`, `high`, `xhigh`, and `max`. The app
-  defaults to `medium`, with Fast mode off.
-- Fast mode selects the `fast` service tier for direct Astra requests; off selects
-  `default`. Availability and pricing are project/model dependent.
+  defaults to `medium`, with the Standard service tier.
+- **Service tier** is independent of reasoning effort and offers **Standard**
+  (`default`), **Fast** (`fast`), and **Ultrafast** (`ultrafast`). The configured
+  value is sent as `service_tier` on each direct Astra request. Fast and Ultrafast
+  require confirmation of higher API pricing; availability and pricing are
+  project/model dependent.
 - Gemini has separate `low`, `medium`, and `high` thinking levels, defaulting to
-  `medium`. Its thinking setting is fixed for the conversation; Astra Fast mode
-  does not apply to Gemini.
+  `medium`. Its thinking setting is fixed for the conversation; Astra service
+  tiers do not apply to Gemini.
 - Astra changes apply to subsequent reasoning requests. Gemini changes require an
   ended conversation. Unsupported options are errors, not silent downgrades.
 

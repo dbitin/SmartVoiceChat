@@ -107,7 +107,7 @@ class _Home extends ConsumerWidget {
                         context,
                         title: 'Reset preferences?',
                         message:
-                            'Restore Medium effort and Fast mode off. '
+                            'Restore Medium effort and the Standard service tier. '
                             'Your API keys will not be deleted.',
                         confirm: 'Reset preferences',
                       );

@@ -30,6 +30,16 @@ enum ReasoningEffort {
   final String label;
 }
 
+enum ServiceTier {
+  standard('Standard', 'default'),
+  fast('Fast', 'fast'),
+  ultrafast('Ultrafast', 'ultrafast');
+
+  const ServiceTier(this.label, this.apiValue);
+  final String label;
+  final String apiValue;
+}
+
 abstract final class Models {
   static const voice = 'gpt-live-1';
   static const reasoning = 'gpt-6-astra';
@@ -40,34 +50,32 @@ abstract final class Models {
 class Preferences {
   const Preferences({
     this.effort = ReasoningEffort.medium,
-    this.fastMode = false,
+    this.serviceTier = ServiceTier.standard,
     this.provider = VoiceProvider.openai,
     this.geminiThinking = GeminiThinking.medium,
   });
 
   final ReasoningEffort effort;
-  final bool fastMode;
+  final ServiceTier serviceTier;
   final VoiceProvider provider;
   final GeminiThinking geminiThinking;
 
-  String get serviceTier => fastMode ? 'fast' : 'default';
-
   Preferences copyWith({
     ReasoningEffort? effort,
-    bool? fastMode,
+    ServiceTier? serviceTier,
     VoiceProvider? provider,
     GeminiThinking? geminiThinking,
   }) => Preferences(
     effort: effort ?? this.effort,
-    fastMode: fastMode ?? this.fastMode,
+    serviceTier: serviceTier ?? this.serviceTier,
     provider: provider ?? this.provider,
     geminiThinking: geminiThinking ?? this.geminiThinking,
   );
 
   Map<String, Object> toJson() => {
-    'schemaVersion': 2,
+    'schemaVersion': 3,
     'effort': effort.name,
-    'fastMode': fastMode,
+    'serviceTier': serviceTier.name,
     'provider': provider.name,
     'geminiThinking': geminiThinking.name,
   };
@@ -76,8 +84,16 @@ class Preferences {
     final effort = Models.efforts
         .where((candidate) => candidate.name == value['effort'])
         .firstOrNull;
-    final fast = value['fastMode'];
     final version = value['schemaVersion'];
+    final serviceTier = version == 1 || version == 2
+        ? switch (value['fastMode']) {
+            true => ServiceTier.fast,
+            false => ServiceTier.standard,
+            _ => null,
+          }
+        : ServiceTier.values
+              .where((tier) => tier.name == value['serviceTier'])
+              .firstOrNull;
     final provider = version == 1
         ? VoiceProvider.openai
         : VoiceProvider.values
@@ -88,9 +104,9 @@ class Preferences {
         : GeminiThinking.values
               .where((t) => t.name == value['geminiThinking'])
               .firstOrNull;
-    if ((version != 1 && version != 2) ||
+    if ((version != 1 && version != 2 && version != 3) ||
         effort == null ||
-        fast is! bool ||
+        serviceTier == null ||
         provider == null ||
         thinking == null) {
       throw const AppFailure(
@@ -101,7 +117,7 @@ class Preferences {
     }
     return Preferences(
       effort: effort,
-      fastMode: fast,
+      serviceTier: serviceTier,
       provider: provider,
       geminiThinking: thinking,
     );

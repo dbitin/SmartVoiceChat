@@ -205,11 +205,7 @@ class _SessionControls extends ConsumerWidget {
                       ),
                     ),
                     Chip(
-                      label: Text(
-                        configuration.preferences.fastMode
-                            ? 'Fast'
-                            : 'Standard',
-                      ),
+                      label: Text(configuration.preferences.serviceTier.label),
                     ),
                   ] else
                     Chip(
@@ -346,7 +342,7 @@ class _ReasoningPanel extends ConsumerWidget {
                 const SizedBox(height: 8),
                 Text(
                   '${task.preferences.effort.label} effort | '
-                  'Requested tier: ${task.preferences.serviceTier}'
+                  'Requested tier: ${task.preferences.serviceTier.label}'
                   '${answer?.actualTier == null ? '' : ' | Used: ${answer!.actualTier}'}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

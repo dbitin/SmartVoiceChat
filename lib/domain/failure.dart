@@ -65,7 +65,7 @@ class AppFailure implements Exception {
       return const AppFailure(
         FailureKind.service,
         'OpenAI rejected the model or request options. Check model access, '
-        'reasoning effort, and Fast-mode availability. No setting was downgraded.',
+        'reasoning effort, and service-tier availability. No setting was downgraded.',
       );
     }
     return const AppFailure(
