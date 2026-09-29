@@ -17,6 +17,7 @@ String frame(Map<String, Object?> value) => 'data: ${jsonEncode(value)}\n\n';
 Map<String, Object?> completed({
   bool refusal = false,
   String status = 'completed',
+  String serviceTier = 'fast',
   String? outputText,
   List<Map<String, Object?>> annotations = const [],
   List<Map<String, Object?>> precedingOutput = const [],
@@ -24,7 +25,7 @@ Map<String, Object?> completed({
   'type': 'response.completed',
   'response': {
     'status': status,
-    'service_tier': 'fast',
+    'service_tier': serviceTier,
     'usage': {'input_tokens': 30, 'output_tokens': 40},
     'output': [
       ...precedingOutput,
@@ -92,7 +93,7 @@ ReasoningOperation operationFor(String wire) =>
       credential: ApiCredential.parse('test-only-key'),
       preferences: const Preferences(
         effort: ReasoningEffort.max,
-        fastMode: true,
+        serviceTier: ServiceTier.fast,
       ),
       context: 'A synthetic transcript.',
     );
@@ -151,61 +152,72 @@ void main() {
     expect(answer.actualTier, 'fast');
   });
 
-  test(
-    'direct requests map effort and Fast independently without redirects',
-    () async {
-      final seen = <http.Request>[];
-      final client = OpenAiReasoningClient(
-        clients: () => MockClient((request) async {
-          seen.add(request);
-          return http.Response(
-            frame(completed()),
-            200,
-            headers: {'content-type': 'text/event-stream; charset=utf-8'},
+  for (final (tier, apiValue) in [
+    (ServiceTier.standard, 'default'),
+    (ServiceTier.fast, 'fast'),
+    (ServiceTier.ultrafast, 'ultrafast'),
+  ]) {
+    for (final effort in Models.efforts) {
+      test(
+        'direct requests send ${tier.label} with ${effort.name} effort without redirects',
+        () async {
+          final seen = <http.Request>[];
+          final client = OpenAiReasoningClient(
+            clients: () => MockClient((request) async {
+              seen.add(request);
+              return http.Response(
+                frame(completed(serviceTier: apiValue)),
+                200,
+                headers: {'content-type': 'text/event-stream; charset=utf-8'},
+              );
+            }),
           );
-        }),
+          final events = await client
+              .start(
+                credential: ApiCredential.parse('test-only-key'),
+                preferences: Preferences(effort: effort, serviceTier: tier),
+                context: 'Synthetic input.',
+              )
+              .events
+              .toList();
+          final request = seen.single;
+          expect(request.url, Uri.parse('https://api.openai.com/v1/responses'));
+          expect(request.followRedirects, false);
+          final body = jsonDecode(request.body) as Map<String, Object?>;
+          expect(body['model'], 'gpt-6-astra');
+          expect(body['reasoning'], {'effort': effort.name});
+          expect(body['service_tier'], apiValue);
+          expect(body['store'], false);
+          expect(body['stream'], true);
+          expect(body['tools'], [
+            {'type': 'web_search', 'external_web_access': true},
+          ]);
+          expect(body['tool_choice'], 'auto');
+          expect(body['include'], ['web_search_call.action.sources']);
+          expect(body['instructions'], contains('Use it when'));
+          expect(body['instructions'], contains('current UTC date'));
+          expect(
+            body['instructions'],
+            isNot(contains('No external tools are configured')),
+          );
+          expect(request.body, isNot(contains('test-only-key')));
+          expect(
+            (events.last as ReasoningCompleted).answer.actualTier,
+            apiValue,
+          );
+        },
       );
-      await client
-          .start(
-            credential: ApiCredential.parse('test-only-key'),
-            preferences: const Preferences(
-              effort: ReasoningEffort.max,
-              fastMode: true,
-            ),
-            context: 'Synthetic input.',
-          )
-          .events
-          .toList();
-      final request = seen.single;
-      expect(request.url, Uri.parse('https://api.openai.com/v1/responses'));
-      expect(request.followRedirects, false);
-      final body = jsonDecode(request.body) as Map<String, Object?>;
-      expect(body['model'], 'gpt-6-astra');
-      expect(body['reasoning'], {'effort': 'max'});
-      expect(body['service_tier'], 'fast');
-      expect(body['store'], false);
-      expect(body['stream'], true);
-      expect(body['tools'], [
-        {'type': 'web_search', 'external_web_access': true},
-      ]);
-      expect(body['tool_choice'], 'auto');
-      expect(body['include'], ['web_search_call.action.sources']);
-      expect(body['instructions'], contains('Use it when'));
-      expect(body['instructions'], contains('current UTC date'));
-      expect(
-        body['instructions'],
-        isNot(contains('No external tools are configured')),
-      );
-      expect(request.body, isNot(contains('test-only-key')));
-      final standard = OpenAiReasoningClient.requestBody(
-        const Preferences(effort: ReasoningEffort.low),
-        'text',
-      );
-      expect(standard['service_tier'], 'default');
-      expect(standard['reasoning'], {'effort': 'low'});
-      expect(standard['tools'], body['tools']);
-    },
-  );
+    }
+  }
+
+  test('default requests use Standard service tier and Medium effort', () {
+    final body = OpenAiReasoningClient.requestBody(
+      const Preferences(),
+      'Synthetic input.',
+    );
+    expect(body['service_tier'], 'default');
+    expect(body['reasoning'], {'effort': 'medium'});
+  });
 
   test(
     'search progress is streamed and final tool usage is preserved',

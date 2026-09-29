@@ -79,14 +79,14 @@ void main() {
       await startWithText();
       coordinator.preferences = const Preferences(
         effort: ReasoningEffort.max,
-        fastMode: true,
+        serviceTier: ServiceTier.ultrafast,
       );
       voices.last.controller.add(const LiveDelegation('task_1', 950));
       coordinator.preferences = const Preferences(effort: ReasoningEffort.low);
       await settleAsync();
       final request = reasoning.requests.single;
       expect(request.preferences.effort, ReasoningEffort.max);
-      expect(request.preferences.serviceTier, 'fast');
+      expect(request.preferences.serviceTier, ServiceTier.ultrafast);
       expect(request.context, contains('950 milliseconds'));
       expect(request.context, contains('What is six times seven?'));
       request.operation.complete();
@@ -95,6 +95,18 @@ void main() {
       expect(voices.last.results.single.content, 'The answer is 42.');
       expect(coordinator.state.tasks.single.phase, TaskPhase.returned);
       expect(coordinator.state.phase, ConversationPhase.active);
+      voices.last.controller.add(const LiveDelegation('task_2', 1000));
+      await settleAsync();
+      expect(reasoning.requests.length, 2);
+      expect(reasoning.requests.last.preferences.effort, ReasoningEffort.low);
+      expect(
+        reasoning.requests.last.preferences.serviceTier,
+        ServiceTier.standard,
+      );
+      expect(
+        coordinator.state.tasks.first.preferences.serviceTier,
+        ServiceTier.ultrafast,
+      );
     },
   );
 

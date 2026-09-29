@@ -67,31 +67,53 @@ void main() {
     return container.read(appControllerProvider.notifier);
   }
 
-  test('legacy preferences migrate without changing Astra settings or selected provider', () {
-    final old = Preferences.fromJson({
-      'schemaVersion': 1,
-      'effort': 'xhigh',
-      'fastMode': true,
-    });
-    expect(old.provider, VoiceProvider.openai);
-    expect(old.effort, ReasoningEffort.xhigh);
-    expect(old.fastMode, true);
-    expect(old.geminiThinking, GeminiThinking.medium);
-    expect(old.toJson()['schemaVersion'], 2);
-    final revised = old.copyWith(
-      provider: VoiceProvider.gemini,
-      geminiThinking: GeminiThinking.high,
-    );
-    final restored = Preferences.fromJson(revised.toJson());
-    expect(restored.provider, VoiceProvider.gemini);
-    expect(restored.geminiThinking, GeminiThinking.high);
-    expect(restored.effort, old.effort);
-    expect(restored.fastMode, true);
-    expect(
-      revised.toJson().keys.any((key) => key.toLowerCase().contains('key')),
-      false,
-    );
-  });
+  for (final version in [1, 2]) {
+    for (final fast in [false, true]) {
+      test(
+        'schema $version migrates Fast mode $fast without losing settings',
+        () {
+          final tier = fast ? ServiceTier.fast : ServiceTier.standard;
+          final old = Preferences.fromJson({
+            'schemaVersion': version,
+            'effort': 'xhigh',
+            'fastMode': fast,
+            if (version == 2) ...{
+              'provider': 'gemini',
+              'geminiThinking': 'high',
+            },
+          });
+          expect(
+            old.provider,
+            version == 1 ? VoiceProvider.openai : VoiceProvider.gemini,
+          );
+          expect(old.effort, ReasoningEffort.xhigh);
+          expect(old.serviceTier, tier);
+          expect(
+            old.geminiThinking,
+            version == 1 ? GeminiThinking.medium : GeminiThinking.high,
+          );
+          expect(old.toJson()['schemaVersion'], 3);
+          expect(old.toJson()['serviceTier'], tier.name);
+          expect(old.toJson().containsKey('fastMode'), false);
+          final revised = old.copyWith(
+            provider: VoiceProvider.gemini,
+            geminiThinking: GeminiThinking.high,
+          );
+          final restored = Preferences.fromJson(revised.toJson());
+          expect(restored.provider, VoiceProvider.gemini);
+          expect(restored.geminiThinking, GeminiThinking.high);
+          expect(restored.effort, old.effort);
+          expect(restored.serviceTier, tier);
+          expect(
+            revised.toJson().keys.any(
+              (key) => key.toLowerCase().contains('key'),
+            ),
+            false,
+          );
+        },
+      );
+    }
+  }
 
   test(
     'unknown providers and thinking settings are not silently downgraded',
@@ -256,7 +278,7 @@ void main() {
       settings.value = const Preferences(
         provider: VoiceProvider.gemini,
         effort: ReasoningEffort.max,
-        fastMode: true,
+        serviceTier: ServiceTier.ultrafast,
       );
       final controller = await initialize();
       await controller.startConversation();
@@ -268,6 +290,7 @@ void main() {
       );
       expect(settings.value.geminiThinking, GeminiThinking.medium);
       expect(settings.value.effort, ReasoningEffort.max);
+      expect(settings.value.serviceTier, ServiceTier.ultrafast);
       await expectLater(
         controller.resetPreferences(),
         throwsA(isA<AppFailure>()),

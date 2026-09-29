@@ -21,12 +21,36 @@ void main() {
     ]);
     const initial = Preferences();
     expect(initial.effort, ReasoningEffort.medium);
-    expect(initial.serviceTier, 'default');
-    final fast = initial.copyWith(effort: ReasoningEffort.max, fastMode: true);
-    expect(Preferences.fromJson(fast.toJson()).effort, ReasoningEffort.max);
-    expect(Preferences.fromJson(fast.toJson()).serviceTier, 'fast');
-    expect(fast.toJson().keys, isNot(contains('apiKey')));
   });
+
+  test('service tiers have explicit API values and default to Standard', () {
+    expect(ServiceTier.values.map((tier) => tier.label), [
+      'Standard',
+      'Fast',
+      'Ultrafast',
+    ]);
+    expect(ServiceTier.values.map((tier) => tier.apiValue), [
+      'default',
+      'fast',
+      'ultrafast',
+    ]);
+    expect(const Preferences().serviceTier, ServiceTier.standard);
+  });
+
+  for (final tier in ServiceTier.values) {
+    test('${tier.label} persists independently of reasoning effort', () {
+      final configured = const Preferences().copyWith(serviceTier: tier);
+      final maximum = configured.copyWith(effort: ReasoningEffort.max);
+      final restored = Preferences.fromJson(maximum.toJson());
+      expect(configured.effort, ReasoningEffort.medium);
+      expect(maximum.serviceTier, tier);
+      expect(restored.effort, ReasoningEffort.max);
+      expect(restored.serviceTier, tier);
+      expect(maximum.toJson()['serviceTier'], tier.name);
+      expect(maximum.toJson().keys, isNot(contains('fastMode')));
+      expect(maximum.toJson().keys, isNot(contains('apiKey')));
+    });
+  }
 
   test('unsupported saved settings are not silently defaulted', () {
     expect(
@@ -45,6 +69,31 @@ void main() {
       }),
       throwsA(isA<AppFailure>()),
     );
+  });
+
+  test('invalid tiers and legacy Fast values are not silently defaulted', () {
+    for (final value in ['unknown', 'default', '', true, null]) {
+      expect(
+        () => Preferences.fromJson({
+          ...const Preferences().toJson(),
+          'serviceTier': value,
+          'fastMode': true,
+        }),
+        throwsA(isA<AppFailure>()),
+      );
+    }
+    for (final version in [1, 2]) {
+      for (final value in ['true', 1, null]) {
+        expect(
+          () => Preferences.fromJson({
+            ...const Preferences().toJson(),
+            'schemaVersion': version,
+            'fastMode': value,
+          }),
+          throwsA(isA<AppFailure>()),
+        );
+      }
+    }
   });
 
   test(

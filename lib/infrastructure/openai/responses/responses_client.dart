@@ -26,7 +26,7 @@ class OpenAiReasoningClient implements ReasoningClient {
     'stream': true,
     'store': false,
     'reasoning': {'effort': preferences.effort.name},
-    'service_tier': preferences.serviceTier,
+    'service_tier': preferences.serviceTier.apiValue,
     'tools': [
       {'type': 'web_search', 'external_web_access': true},
     ],

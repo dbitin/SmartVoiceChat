@@ -27,8 +27,10 @@ Ask separately when one of those becomes necessary.
 - Hosted web search for current/external information, with search progress and
   clickable provider citations (requested September 15, 2026).
 - Model-specific reasoning options: `low`, `medium`, `high`, `xhigh`, and `max`.
-- Independent Fast-mode switch: `default` when off and `fast` when on.
-- Proposed app defaults: `medium` reasoning and Fast mode off.
+- Independent Service tier selector: Standard (`default`), Fast (`fast`), and
+  Ultrafast (`ultrafast`), replacing the Fast-mode switch (September 29, 2026).
+- App defaults: `medium` reasoning and the Standard service tier. Legacy Fast mode
+  migrates to Fast when on and Standard when off.
 - Changes to reasoning options apply to subsequent requests, not requests in flight.
 - Start/end conversation, mute, current transcript, connection/reasoning status,
   and understandable errors.

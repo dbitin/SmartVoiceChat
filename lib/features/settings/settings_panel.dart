@@ -68,36 +68,55 @@ class SettingsPanel extends ConsumerWidget {
                     }
                   },
           ),
-          SwitchListTile(
-            key: const Key('fast-mode'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Fast mode'),
-            subtitle: const Text(
-              'Astra only. Independent of effort; higher API pricing applies.',
+          const SizedBox(height: 16),
+          InputDecorator(
+            decoration: const InputDecoration(
+              labelText: 'Service tier',
+              border: OutlineInputBorder(),
             ),
-            value: preferences.fastMode,
-            onChanged: !openAiEnabled
-                ? null
-                : (fast) async {
-                    if (fast &&
-                        !await confirmAction(
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<ServiceTier>(
+                key: const Key('service-tier'),
+                isExpanded: true,
+                isDense: true,
+                value: preferences.serviceTier,
+                items: [
+                  for (final tier in ServiceTier.values)
+                    DropdownMenuItem(value: tier, child: Text(tier.label)),
+                ],
+                onChanged: !openAiEnabled
+                    ? null
+                    : (tier) async {
+                        if (tier == null || tier == preferences.serviceTier) {
+                          return;
+                        }
+                        if (tier != ServiceTier.standard &&
+                            !await confirmAction(
+                              context,
+                              title: 'Use Astra ${tier.label}?',
+                              message:
+                                  'Future Astra requests will use the higher-priced ${tier.label} tier. '
+                                  'This does not change Gemini or speech speed.',
+                              confirm: 'Use ${tier.label}',
+                            )) {
+                          return;
+                        }
+                        if (!context.mounted) return;
+                        await uiAction(
                           context,
-                          title: 'Enable Astra Fast?',
-                          message:
-                              'Future Astra requests will use the higher-priced Fast tier. '
-                              'This does not change Gemini or speech speed.',
-                          confirm: 'Enable Fast',
-                        )) {
-                      return;
-                    }
-                    if (!context.mounted) return;
-                    await uiAction(
-                      context,
-                      () => ref
-                          .read(appControllerProvider.notifier)
-                          .setPreferences(preferences.copyWith(fastMode: fast)),
-                    );
-                  },
+                          () => ref
+                              .read(appControllerProvider.notifier)
+                              .setPreferences(
+                                preferences.copyWith(serviceTier: tier),
+                              ),
+                        );
+                      },
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Astra only. Independent of effort; Fast and Ultrafast have higher API pricing.',
           ),
           const Text(
             'Astra changes apply to subsequent requests, not work already running.',
@@ -143,7 +162,7 @@ class SettingsPanel extends ConsumerWidget {
           const SizedBox(height: 8),
           const Text(
             'Gemini thinking is fixed for the conversation. End it before changing '
-            'this setting. Astra Fast mode does not apply to Gemini.',
+            'this setting. Astra service tiers do not apply to Gemini.',
           ),
           const Divider(height: 32),
           Text(
